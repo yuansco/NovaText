@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { detectLanguageId, formatRelativeTime, getFileName } from '../src/utils/fileUtils';
+import { detectLanguageId, formatRelativeTime, getFileDirectory, getFileName } from '../src/utils/fileUtils';
 
 describe('fileUtils', () => {
   it('extracts file names from POSIX and Windows paths', () => {
     expect(getFileName('/home/user/src/main.cpp')).toBe('main.cpp');
     expect(getFileName('C:\\Users\\dev\\Makefile')).toBe('Makefile');
+  });
+
+  it('extracts directory path from file paths correctly', () => {
+    expect(getFileDirectory('/home/user/src/main.cpp')).toBe('/home/user/src');
+    expect(getFileDirectory('/main.cpp')).toBe('/');
+    expect(getFileDirectory('C:\\Users\\dev\\Makefile')).toBe('C:\\Users\\dev');
+    expect(getFileDirectory('C:\\Makefile')).toBe('C:\\');
+    expect(getFileDirectory('C:/Users/dev/Makefile')).toBe('C:\\Users\\dev');
+    expect(getFileDirectory('')).toBeNull();
+    expect(getFileDirectory(null)).toBeNull();
   });
 
   it('detects all required developer languages and formats', () => {

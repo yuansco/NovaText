@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { FolderSearchMatch } from '@shared/types/ipc';
 import { getActiveEditorView } from '@/editor/editorController';
 import { getNovaAPI, hasNovaAPI } from '@/ipc/novaApi';
+import { useTabStore } from '@/stores/useTabStore';
+import { getFileDirectory } from '@/utils/fileUtils';
 
 export type BottomPanelView = 'terminal' | 'folder-search';
 
@@ -106,9 +108,13 @@ export const useBottomPanelStore = create<BottomPanelState>((set, get) => ({
   createTerminal: async (cwd) => {
     if (!hasNovaAPI()) return;
     const { shellProfile, workspacePath, sessions } = get();
+    const activeTab = useTabStore.getState().getActiveTab();
+    const activeFileDir = getFileDirectory(activeTab?.filePath);
+    const targetCwd = cwd ?? activeFileDir ?? workspacePath ?? undefined;
+
     const res = await getNovaAPI().terminal.create(
       shellProfile || undefined,
-      cwd ?? workspacePath ?? undefined,
+      targetCwd,
     );
     const nextItem: TerminalSessionItem = {
       sessionId: res.sessionId,
@@ -125,9 +131,13 @@ export const useBottomPanelStore = create<BottomPanelState>((set, get) => ({
   createSplitTerminal: async (cwd) => {
     if (!hasNovaAPI()) return;
     const { shellProfile, workspacePath, sessions } = get();
+    const activeTab = useTabStore.getState().getActiveTab();
+    const activeFileDir = getFileDirectory(activeTab?.filePath);
+    const targetCwd = cwd ?? activeFileDir ?? workspacePath ?? undefined;
+
     const res = await getNovaAPI().terminal.create(
       shellProfile || undefined,
-      cwd ?? workspacePath ?? undefined,
+      targetCwd,
     );
     const nextItem: TerminalSessionItem = {
       sessionId: res.sessionId,

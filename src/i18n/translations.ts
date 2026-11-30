@@ -93,6 +93,10 @@ const en = {
   runCommandPrefix: 'Run:',
   removeQuickCommandTitle: 'Remove Quick Command',
   closePanelTitle: 'Close Panel',
+  terminalCopy: 'Copy',
+  terminalPaste: 'Paste',
+  terminalSelectAll: 'Select All',
+  terminalClear: 'Clear Terminal',
 
   // Status Bar
   ready: 'Ready',
@@ -268,6 +272,10 @@ const zhTW: Record<TranslationKeys, string> = {
   runCommandPrefix: '執行：',
   removeQuickCommandTitle: '移除常用指令',
   closePanelTitle: '關閉面板',
+  terminalCopy: '複製',
+  terminalPaste: '貼上',
+  terminalSelectAll: '全選',
+  terminalClear: '清除終端機畫面',
 
   // Status Bar
   ready: '就緒',

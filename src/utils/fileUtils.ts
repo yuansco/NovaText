@@ -17,6 +17,26 @@ export function getDirName(filePath: string): string {
 }
 
 /**
+ * Extracts directory path suitable for working directory / filesystem operations.
+ */
+export function getFileDirectory(filePath: string | null | undefined): string | null {
+  if (!filePath || !filePath.trim()) return null;
+  const isWindows = filePath.includes('\\') || /^[a-zA-Z]:/.test(filePath);
+  if (isWindows) {
+    const norm = filePath.replace(/\//g, '\\');
+    const idx = norm.lastIndexOf('\\');
+    if (idx === -1) return null;
+    if (idx === 2 && /^[a-zA-Z]:/.test(norm)) return norm.slice(0, 3);
+    return norm.slice(0, idx);
+  }
+  const norm = filePath.replace(/\\/g, '/');
+  const idx = norm.lastIndexOf('/');
+  if (idx === -1) return null;
+  if (idx === 0) return '/';
+  return norm.slice(0, idx);
+}
+
+/**
  * Formats a timestamp (ms) into a concise human-readable relative time string.
  */
 export function formatRelativeTime(timestampMs: number, nowMs: number = Date.now()): string {
