@@ -1,5 +1,15 @@
-import { useEffect, useRef } from 'react';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { useEffect, useRef, useState } from 'react';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  redoDepth,
+  selectAll,
+  undo,
+  undoDepth,
+} from '@codemirror/commands';
 import {
   bracketMatching,
   foldGutter,
@@ -21,6 +31,7 @@ import type { TabDocument } from '@shared/types/file';
 import { useSearchStore } from '@/stores/useSearchStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useTabStore } from '@/stores/useTabStore';
+import { useT } from '@/i18n/translations';
 import { resolveEditorTheme } from '@/themes/presets';
 import { buildCodeMirrorTheme } from './cmTheme';
 import { applySearchToActiveEditor, setActiveEditorView } from './editorController';
@@ -47,6 +58,15 @@ const getScrollSnapshot = (view: EditorView): StateEffect<unknown> | undefined =
 const LARGE_FILE_BYTE_THRESHOLD = 5 * 1024 * 1024; // 5 MB
 const VERY_LARGE_FILE_BYTE_THRESHOLD = 10 * 1024 * 1024; // 10 MB
 
+interface EditorContextMenuState {
+  x: number;
+  y: number;
+  hasSelection: boolean;
+  selectedText: string;
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
 export function CodeEditor({ tab }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -54,6 +74,9 @@ export function CodeEditor({ tab }: CodeEditorProps) {
   const scrollCacheRef = useRef<Map<string, TabScrollState>>(new Map());
   const activeTabIdRef = useRef<string>(tab.id);
   const cursorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [contextMenu, setContextMenu] = useState<EditorContextMenuState | null>(null);
+
+  const t = useT();
 
   // Dynamic reconfiguration compartments
   const compartmentsRef = useRef({
@@ -441,5 +464,268 @@ export function CodeEditor({ tab }: CodeEditorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.content]);
 
-  return <div ref={containerRef} className="h-full w-full overflow-hidden" />;
+  // Close context menu on click outside or Escape
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handleDismiss = () => setContextMenu(null);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu(null);
+    };
+
+    window.addEventListener('click', handleDismiss);
+    window.addEventListener('contextmenu', handleDismiss);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('click', handleDismiss);
+      window.removeEventListener('contextmenu', handleDismiss);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [contextMenu]);
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const view = viewRef.current;
+    if (!view) return;
+
+    const ranges = view.state.selection.ranges;
+    const hasSelection = ranges.some((r) => !r.empty);
+    let selectedText = '';
+    if (hasSelection) {
+      selectedText = ranges
+        .filter((r) => !r.empty)
+        .map((r) => view.state.sliceDoc(r.from, r.to))
+        .join('\n');
+    }
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      hasSelection,
+      selectedText,
+      canUndo: undoDepth(view.state) > 0,
+      canRedo: redoDepth(view.state) > 0,
+    });
+  };
+
+  const handleUndo = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    undo(view);
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handleRedo = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    redo(view);
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handleCut = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const ranges = view.state.selection.ranges.filter((r) => !r.empty);
+    if (ranges.length === 0) return;
+
+    const text = ranges.map((r) => view.state.sliceDoc(r.from, r.to)).join('\n');
+    await navigator.clipboard.writeText(text);
+
+    // Replace selected ranges with empty string in reverse order
+    const changes = [...ranges]
+      .reverse()
+      .map((r) => ({ from: r.from, to: r.to, insert: '' }));
+    view.dispatch({
+      changes,
+      scrollIntoView: true,
+      userEvent: 'delete.cut',
+    });
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handleCopy = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const ranges = view.state.selection.ranges.filter((r) => !r.empty);
+    if (ranges.length > 0) {
+      const text = ranges.map((r) => view.state.sliceDoc(r.from, r.to)).join('\n');
+      await navigator.clipboard.writeText(text);
+    }
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handlePaste = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text !== undefined) {
+        view.dispatch(view.state.replaceSelection(text), {
+          scrollIntoView: true,
+          userEvent: 'input.paste',
+        });
+      }
+    } catch {
+      // Ignore clipboard read errors
+    }
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handleSelectAll = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    selectAll(view);
+    setContextMenu(null);
+    view.focus();
+  };
+
+  const handleSearchInBrowser = () => {
+    if (!contextMenu?.selectedText) return;
+    const query = encodeURIComponent(contextMenu.selectedText.trim());
+    const searchUrl = `https://www.google.com/search?q=${query}`;
+    if (window.novaAPI?.app?.openExternal) {
+      void window.novaAPI.app.openExternal(searchUrl);
+    } else {
+      window.open(searchUrl, '_blank');
+    }
+    setContextMenu(null);
+  };
+
+  const menuPosition = contextMenu
+    ? {
+        x: Math.max(8, Math.min(contextMenu.x, window.innerWidth - 220)),
+        y: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 300)),
+      }
+    : null;
+
+  return (
+    <div
+      className="relative h-full w-full overflow-hidden"
+      onContextMenu={handleContextMenu}
+    >
+      <div ref={containerRef} className="h-full w-full overflow-hidden" />
+
+      {/* Editor Context Menu */}
+      {contextMenu && menuPosition && (
+        <div
+          className="fixed z-50 min-w-[190px] rounded border py-1 text-xs shadow-xl select-none"
+          style={{
+            top: menuPosition.y,
+            left: menuPosition.x,
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-color)',
+            color: 'var(--text-primary)',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Undo / Redo */}
+          <button
+            type="button"
+            disabled={!contextMenu.canUndo}
+            onClick={handleUndo}
+            className={`flex w-full items-center justify-between px-3 py-1.5 text-left ${
+              contextMenu.canUndo
+                ? 'hover:bg-[var(--bg-hover)]'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
+          >
+            <span>{t.editorUndo}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+Z</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!contextMenu.canRedo}
+            onClick={handleRedo}
+            className={`flex w-full items-center justify-between px-3 py-1.5 text-left ${
+              contextMenu.canRedo
+                ? 'hover:bg-[var(--bg-hover)]'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
+          >
+            <span>{t.editorRedo}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+Y</span>
+          </button>
+
+          <div className="my-1 border-t" style={{ borderColor: 'var(--border-color)' }} />
+
+          {/* Cut / Copy / Paste */}
+          <button
+            type="button"
+            disabled={!contextMenu.hasSelection}
+            onClick={() => void handleCut()}
+            className={`flex w-full items-center justify-between px-3 py-1.5 text-left ${
+              contextMenu.hasSelection
+                ? 'hover:bg-[var(--bg-hover)]'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
+          >
+            <span>{t.editorCut}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+X</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!contextMenu.hasSelection}
+            onClick={() => void handleCopy()}
+            className={`flex w-full items-center justify-between px-3 py-1.5 text-left ${
+              contextMenu.hasSelection
+                ? 'hover:bg-[var(--bg-hover)]'
+                : 'opacity-40 cursor-not-allowed'
+            }`}
+          >
+            <span>{t.editorCopy}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+C</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handlePaste()}
+            className="flex w-full items-center justify-between px-3 py-1.5 hover:bg-[var(--bg-hover)] text-left"
+          >
+            <span>{t.editorPaste}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+V</span>
+          </button>
+
+          <div className="my-1 border-t" style={{ borderColor: 'var(--border-color)' }} />
+
+          {/* Select All */}
+          <button
+            type="button"
+            onClick={handleSelectAll}
+            className="flex w-full items-center justify-between px-3 py-1.5 hover:bg-[var(--bg-hover)] text-left"
+          >
+            <span>{t.editorSelectAll}</span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">Ctrl+A</span>
+          </button>
+
+          {/* Search with Web Browser */}
+          {contextMenu.hasSelection && (
+            <>
+              <div className="my-1 border-t" style={{ borderColor: 'var(--border-color)' }} />
+              <button
+                type="button"
+                onClick={handleSearchInBrowser}
+                className="flex w-full items-center justify-between px-3 py-1.5 hover:bg-[var(--bg-hover)] text-left text-[var(--accent-color)]"
+              >
+                <span className="truncate pr-2">
+                  {t.editorSearchInBrowser} &quot;
+                  {contextMenu.selectedText.length > 15
+                    ? `${contextMenu.selectedText.slice(0, 15)}...`
+                    : contextMenu.selectedText}
+                  &quot;
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

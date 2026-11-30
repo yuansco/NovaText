@@ -98,6 +98,15 @@ const en = {
   terminalSelectAll: 'Select All',
   terminalClear: 'Clear Terminal',
 
+  // Editor Context Menu
+  editorCut: 'Cut',
+  editorCopy: 'Copy',
+  editorPaste: 'Paste',
+  editorSelectAll: 'Select All',
+  editorSearchInBrowser: 'Search with Web Browser',
+  editorUndo: 'Undo',
+  editorRedo: 'Redo',
+
   // Status Bar
   ready: 'Ready',
   largeFileMode: 'Large File Mode',
@@ -276,6 +285,15 @@ const zhTW: Record<TranslationKeys, string> = {
   terminalPaste: '貼上',
   terminalSelectAll: '全選',
   terminalClear: '清除終端機畫面',
+
+  // Editor Context Menu
+  editorCut: '剪下',
+  editorCopy: '複製',
+  editorPaste: '貼上',
+  editorSelectAll: '全選',
+  editorSearchInBrowser: '以瀏覽器搜尋',
+  editorUndo: '復原',
+  editorRedo: '重做',
 
   // Status Bar
   ready: '就緒',
