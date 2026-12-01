@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -6,13 +6,17 @@ import {
   Download,
   ExternalLink,
   Github,
+  Loader2,
   NotebookPen,
+  RefreshCw,
   RotateCcw,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
 import type { AppLocale } from '@shared/types/settings';
 import type { EditorTheme, UITheme } from '@shared/types/theme';
+import type { UpdateCheckResult, UpdateProgressEvent } from '@shared/types/ipc';
 import packageJson from '../../package.json';
 import { useT } from '@/i18n/translations';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -59,6 +63,59 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [themeImportError, setThemeImportError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Updater state
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [updateSuccessMsg, setUpdateSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!window.novaAPI?.updater) return;
+    const cleanup = window.novaAPI.updater.onProgress((p: UpdateProgressEvent) => {
+      setDownloadProgress(p.percent);
+    });
+    return () => cleanup();
+  }, []);
+
+  const handleCheckForUpdates = async () => {
+    if (!window.novaAPI?.updater) return;
+    setCheckingUpdate(true);
+    setUpdateError(null);
+    setUpdateSuccessMsg(null);
+    try {
+      const res = await window.novaAPI.updater.checkForUpdates();
+      setUpdateInfo(res);
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    if (!window.novaAPI?.updater || !updateInfo?.downloadUrl || !updateInfo?.fileName) return;
+    setIsUpdating(true);
+    setUpdateError(null);
+    setDownloadProgress(0);
+    try {
+      const res = await window.novaAPI.updater.downloadAndInstall(
+        updateInfo.downloadUrl,
+        updateInfo.fileName,
+      );
+      if (res.success) {
+        setUpdateSuccessMsg(res.message || t.updateReadyRestart);
+      } else {
+        setUpdateError(res.message || 'Update failed');
+      }
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const conflicts = useMemo(
     () => detectShortcutConflicts(settings.keybindings),
@@ -742,6 +799,109 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <p className="mt-3 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
                   {t.appDescription}
                 </p>
+
+                {/* Check for Updates Section */}
+                <div className="mt-4 flex w-full flex-col items-center gap-2.5 border-t pt-4" style={{ borderColor: 'var(--border-color)' }}>
+                  {!updateInfo && (
+                    <button
+                      type="button"
+                      disabled={checkingUpdate}
+                      onClick={handleCheckForUpdates}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-color)] px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      {checkingUpdate ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{t.checkingForUpdates}</span>
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw size={14} />
+                          <span>{t.checkForUpdates}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {updateInfo && !updateInfo.hasUpdate && (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs text-[var(--success-color)] font-medium">
+                        <Check size={14} />
+                        <span>{t.upToDate} (v{updateInfo.currentVersion})</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={checkingUpdate}
+                        onClick={handleCheckForUpdates}
+                        className="text-[11px] text-[var(--text-muted)] hover:underline"
+                      >
+                        {checkingUpdate ? t.checkingForUpdates : t.checkForUpdates}
+                      </button>
+                    </div>
+                  )}
+
+                  {updateInfo && updateInfo.hasUpdate && (
+                    <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border p-3" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-color)' }}>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                        <Sparkles size={14} className="text-[var(--accent-color)]" />
+                        <span>{t.updateAvailable} v{updateInfo.latestVersion}</span>
+                      </div>
+
+                      {updateInfo.fileName && (
+                        <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                          {updateInfo.fileName} {updateInfo.fileSize ? `(${Math.round(updateInfo.fileSize / 1024 / 1024)} MB)` : ''}
+                        </span>
+                      )}
+
+                      {/* Download progress bar */}
+                      {isUpdating && (
+                        <div className="w-full space-y-1">
+                          <div className="flex justify-between text-[10px] text-[var(--text-secondary)]">
+                            <span>{t.downloadingUpdate}</span>
+                            <span>{downloadProgress ?? 0}%</span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-primary)]">
+                            <div
+                              className="h-full bg-[var(--accent-color)] transition-all duration-200"
+                              style={{ width: `${downloadProgress ?? 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {updateSuccessMsg ? (
+                        <div className="rounded bg-[var(--success-color)]/10 px-3 py-1.5 text-center text-xs font-medium text-[var(--success-color)]">
+                          {updateSuccessMsg}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={handleApplyUpdate}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-color)] px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {isUpdating ? (
+                            <>
+                              <Loader2 size={13} className="animate-spin" />
+                              <span>{t.downloadingUpdate}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Download size={13} />
+                              <span>{t.downloadAndInstall}</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {updateError && (
+                    <div className="rounded bg-[var(--danger-color)]/10 px-3 py-1 text-center text-[11px] text-[var(--danger-color)]">
+                      {t.updateFailed} {updateError}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* GitHub Repository Card */}

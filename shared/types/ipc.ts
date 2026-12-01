@@ -45,6 +45,24 @@ export interface TerminalExitEvent {
   exitCode: number | null;
 }
 
+export interface UpdateCheckResult {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  releaseName: string;
+  releaseNotes: string;
+  downloadUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  publishedAt?: string;
+}
+
+export interface UpdateProgressEvent {
+  receivedBytes: number;
+  totalBytes: number;
+  percent: number;
+}
+
 export interface NovaAPI {
   fs: {
     readFile: (filePath: string) => Promise<FileReadResult>;
@@ -92,5 +110,10 @@ export interface NovaAPI {
     showItemInFolder: (filePath: string) => Promise<void>;
     onOpenFiles: (callback: (filePaths: string[]) => void) => () => void;
     openExternal: (url: string) => Promise<void>;
+  };
+  updater: {
+    checkForUpdates: () => Promise<UpdateCheckResult>;
+    downloadAndInstall: (downloadUrl: string, fileName: string) => Promise<{ success: boolean; message?: string }>;
+    onProgress: (callback: (progress: UpdateProgressEvent) => void) => () => void;
   };
 }

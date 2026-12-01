@@ -179,6 +179,14 @@ const en = {
   softwareIntro: 'Software Introduction',
   license: 'License',
   author: 'Author',
+  checkForUpdates: 'Check for Updates',
+  checkingForUpdates: 'Checking for updates...',
+  upToDate: 'NovaText is up to date',
+  updateAvailable: 'New version available:',
+  downloadAndInstall: 'Update Now',
+  downloadingUpdate: 'Downloading update...',
+  updateReadyRestart: 'Update completed. Please restart NovaText to apply.',
+  updateFailed: 'Update failed:',
 
   // Markdown Preview
   switchToMarkdownPreview: 'Preview Markdown',
@@ -367,6 +375,14 @@ const zhTW: Record<TranslationKeys, string> = {
   softwareIntro: '軟體介紹',
   license: '授權條款',
   author: '開發作者',
+  checkForUpdates: '檢查更新',
+  checkingForUpdates: '正在檢查更新...',
+  upToDate: '目前已是最新版本',
+  updateAvailable: '發現新版本：',
+  downloadAndInstall: '立即更新',
+  downloadingUpdate: '正在下載更新...',
+  updateReadyRestart: '更新完成！請重新開啟 NovaText 以套用最新版本。',
+  updateFailed: '更新失敗：',
 
   // Markdown Preview
   switchToMarkdownPreview: 'Markdown 渲染預覽',

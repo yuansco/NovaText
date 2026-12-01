@@ -13,6 +13,7 @@ import {
   resizeTerminalSession,
   writeToTerminalSession,
 } from '../terminal/ptyManager';
+import { checkForUpdates, downloadAndInstallUpdate } from '../updater/updateService';
 
 export function registerIpcHandlers(
   getMainWindow: () => BrowserWindow | null,
@@ -162,4 +163,15 @@ export function registerIpcHandlers(
       await shell.openExternal(url);
     }
   });
+
+  ipcMain.handle('updater:checkForUpdates', async () => {
+    return checkForUpdates();
+  });
+
+  ipcMain.handle(
+    'updater:downloadAndInstall',
+    async (_event, downloadUrl: string, fileName: string) => {
+      return downloadAndInstallUpdate(downloadUrl, fileName, getMainWindow);
+    },
+  );
 }

@@ -6,6 +6,7 @@ import type {
   NovaAPI,
   TerminalDataEvent,
   TerminalExitEvent,
+  UpdateProgressEvent,
 } from '@shared/types/ipc';
 import type { PersistedAppState } from '@shared/types/settings';
 
@@ -85,6 +86,19 @@ const novaAPI: NovaAPI = {
       };
     },
     openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
+  },
+  updater: {
+    checkForUpdates: () => ipcRenderer.invoke('updater:checkForUpdates'),
+    downloadAndInstall: (downloadUrl: string, fileName: string) =>
+      ipcRenderer.invoke('updater:downloadAndInstall', downloadUrl, fileName),
+    onProgress: (callback: (progress: UpdateProgressEvent) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: UpdateProgressEvent) =>
+        callback(payload);
+      ipcRenderer.on('updater:progress', listener);
+      return () => {
+        ipcRenderer.removeListener('updater:progress', listener);
+      };
+    },
   },
 };
 
