@@ -10,11 +10,18 @@ export interface EditorSettings {
   wordWrap: boolean;
 }
 
+export interface SidebarCollapsedSections {
+  pinned?: boolean;
+  openFiles?: boolean;
+  recent?: boolean;
+}
+
 export interface UISettings {
   scale: number;
   fontSize: number;
   sidebarWidth: number;
   sidebarCollapsed: boolean;
+  sidebarSectionsCollapsed?: SidebarCollapsedSections;
   tabHeight: number;
   iconSize: number;
 }

@@ -27,11 +27,13 @@ const en = {
   dropFilesToOpen: 'Drop files to open in new tabs',
 
   // Sidebar
-  filterFilesPlaceholder: 'Filter pinned & recent...',
+  filterFilesPlaceholder: 'Filter sidebar files...',
   pinned: 'Pinned',
+  openFiles: 'Open Files',
   recent: 'Recent',
   clear: 'Clear',
   noPinnedFiles: 'No pinned files yet.',
+  noOpenFiles: 'No open files.',
   noRecentFiles: 'No recent files.',
   openFileItem: 'Open File',
   renameAlias: 'Rename Alias',
@@ -223,11 +225,13 @@ const zhTW: Record<TranslationKeys, string> = {
   dropFilesToOpen: '放開滑鼠以在新分頁開啟檔案',
 
   // Sidebar
-  filterFilesPlaceholder: '搜尋釘選與最近檔案...',
+  filterFilesPlaceholder: '搜尋側邊欄檔案...',
   pinned: '已釘選',
+  openFiles: '開啟的檔案',
   recent: '最近開啟',
   clear: '清除',
   noPinnedFiles: '尚無釘選的檔案。',
+  noOpenFiles: '尚無開啟的檔案。',
   noRecentFiles: '尚無最近開啟紀錄。',
   openFileItem: '開啟檔案',
   renameAlias: '重新命名別名',
