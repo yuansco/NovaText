@@ -1,57 +1,33 @@
 import { useEffect, useMemo, useRef } from 'react';
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import { Edit3, Eye } from 'lucide-react';
 import type { TabDocument } from '@shared/types/file';
 import { useT } from '@/i18n/translations';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useTabStore } from '@/stores/useTabStore';
+import {
+  hydrateGithubAlertIcons,
+  parseMarkdownRaw,
+  resolveRelativeImagePaths,
+} from './markdownRenderer';
 
 interface MarkdownPreviewProps {
   tab: TabDocument;
 }
 
-// Configure marked options
-marked.setOptions({
-  gfm: true,
-  breaks: true,
-});
-
 /**
- * Resolves local relative image paths to file:// URLs based on the document's file path.
+ * Parses, sanitizes, and post-processes Markdown into safe preview HTML.
  */
 function processMarkdownHtml(markdownText: string, filePath: string | null): string {
-  const rawHtml = marked.parse(markdownText) as string;
+  const rawHtml = parseMarkdownRaw(markdownText);
 
-  let sanitized = DOMPurify.sanitize(rawHtml, {
+  const sanitized = DOMPurify.sanitize(rawHtml, {
     ADD_TAGS: ['input'],
-    ADD_ATTR: ['type', 'checked', 'disabled'],
+    ADD_ATTR: ['type', 'checked', 'disabled', 'data-alert'],
   });
 
-  if (filePath) {
-    const lastSlash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
-    const dir = lastSlash >= 0 ? filePath.substring(0, lastSlash) : null;
-    if (dir) {
-      sanitized = sanitized.replace(
-        /<img\s+([^>]*?)src=["']([^"']+)["']([^>]*?)>/gi,
-        (match, prefix, src: string, suffix) => {
-          if (
-            !src.startsWith('http://') &&
-            !src.startsWith('https://') &&
-            !src.startsWith('data:') &&
-            !src.startsWith('file://')
-          ) {
-            const cleanSrc = src.startsWith('./') ? src.slice(2) : src;
-            const fullPath = `${dir}/${cleanSrc}`;
-            return `<img ${prefix}src="file://${fullPath}"${suffix}>`;
-          }
-          return match;
-        },
-      );
-    }
-  }
-
-  return sanitized;
+  const withAlerts = hydrateGithubAlertIcons(sanitized);
+  return resolveRelativeImagePaths(withAlerts, filePath);
 }
 
 export function MarkdownPreview({ tab }: MarkdownPreviewProps) {

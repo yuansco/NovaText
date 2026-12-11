@@ -171,6 +171,7 @@ export function TabBar() {
           const isMarkdownFile =
             tab.title.toLowerCase().endsWith('.md') ||
             (tab.filePath ? tab.filePath.toLowerCase().endsWith('.md') : false);
+          const tabBg = isActive ? 'var(--bg-tab-active)' : 'var(--bg-tab-inactive)';
 
           return (
             <div
@@ -236,7 +237,7 @@ export function TabBar() {
                 isDragging ? 'opacity-40' : ''
               }`}
               style={{
-                backgroundColor: isActive ? 'var(--bg-tab-active)' : 'var(--bg-tab-inactive)',
+                backgroundColor: tabBg,
                 borderColor: 'var(--border-color)',
                 color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                 fontWeight: isActive ? 600 : 500,
@@ -247,9 +248,51 @@ export function TabBar() {
               }}
             >
               <FileCode2 size={14} className="shrink-0 opacity-85" />
-              <span className="truncate flex-1">{tab.title}</span>
+              <div className="relative flex min-w-0 flex-1 items-center">
+                <span className="truncate flex-1">{tab.title}</span>
+                {tab.filePath && !isPinned && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pl-3 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100"
+                    style={{
+                      background: `linear-gradient(to right, transparent, ${tabBg} 38%, ${tabBg})`,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      draggable={false}
+                      onDragStart={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!tab.filePath) return;
+                        pinFile(tab.filePath);
+                      }}
+                      title={t.pinFile}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded opacity-75 transition-opacity hover:bg-[var(--bg-hover)] hover:opacity-100"
+                    >
+                      <Pin size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
 
-              {/* MD Preview Toggle Button for .md files */}
+              {tab.filePath && isPinned && (
+                <button
+                  type="button"
+                  draggable={false}
+                  onDragStart={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!tab.filePath) return;
+                    unpinFile(tab.filePath);
+                  }}
+                  title={t.unpinFile}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--accent-color)] opacity-85 transition-opacity hover:bg-[var(--bg-hover)] hover:opacity-100"
+                >
+                  <PinOff size={13} />
+                </button>
+              )}
+
+              {/* MD Preview Toggle Button - always visible for .md files */}
               {isMarkdownFile && (
                 <button
                   type="button"
@@ -260,37 +303,15 @@ export function TabBar() {
                     handleToggleMarkdownPreview(tab.id);
                   }}
                   title={tab.isMarkdownPreview ? t.switchToEditor : t.switchToMarkdownPreview}
-                  className={`h-5 px-1.5 shrink-0 items-center justify-center rounded text-[10px] font-bold tracking-tight transition-all select-none ${
+                  className={`flex h-5 px-1.5 shrink-0 items-center justify-center rounded text-[10px] font-bold tracking-tight transition-all select-none ${
                     tab.isMarkdownPreview
-                      ? 'flex bg-[var(--accent-color)] text-white shadow-sm ring-1 ring-[var(--accent-color)]'
+                      ? 'bg-[var(--accent-color)] text-white shadow-sm ring-1 ring-[var(--accent-color)]'
                       : isActive
-                        ? 'flex text-[var(--text-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)] hover:bg-[var(--bg-hover)]'
-                        : 'hidden group-hover:flex text-[var(--text-secondary)] border border-[var(--border-color)]/60 hover:border-[var(--accent-color)] hover:text-[var(--accent-color)] hover:bg-[var(--bg-hover)]'
+                        ? 'text-[var(--text-secondary)] border border-[var(--border-color)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)] hover:bg-[var(--bg-hover)]'
+                        : 'text-[var(--text-muted)] border border-[var(--border-color)]/60 hover:border-[var(--accent-color)] hover:text-[var(--accent-color)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   MD
-                </button>
-              )}
-
-              {tab.filePath && (
-                <button
-                  type="button"
-                  draggable={false}
-                  onDragStart={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!tab.filePath) return;
-                    if (isPinned) unpinFile(tab.filePath);
-                    else pinFile(tab.filePath);
-                  }}
-                  title={isPinned ? t.unpinFile : t.pinFile}
-                  className={`h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity hover:bg-[var(--bg-hover)] ${
-                    isPinned
-                      ? 'flex opacity-85 text-[var(--accent-color)]'
-                      : 'hidden group-hover:flex opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
                 </button>
               )}
 

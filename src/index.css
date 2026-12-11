@@ -173,11 +173,64 @@ body,
 
 .markdown-body blockquote {
   margin: 1em 0;
-  padding: 0.5em 1em;
+  padding: 0.65em 1em;
   color: var(--text-muted);
   background-color: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
   border-left: 4px solid var(--accent-color);
   border-radius: 0 4px 4px 0;
+}
+
+.markdown-body blockquote > :last-child,
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+/* GitHub-style Alerts ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) */
+.markdown-body .markdown-alert {
+  --alert-color: var(--accent-color);
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  border-left: 4px solid var(--alert-color);
+  border-radius: 0 6px 6px 0;
+  background-color: color-mix(in srgb, var(--alert-color) 8%, var(--bg-secondary));
+}
+
+.markdown-body .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-top: 0;
+  margin-bottom: 0.45em;
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1.4;
+  color: var(--alert-color);
+}
+
+.markdown-body .markdown-alert-icon {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+.markdown-body .markdown-alert-note {
+  --alert-color: #2f81f7;
+}
+
+.markdown-body .markdown-alert-tip {
+  --alert-color: var(--success-color, #22c55e);
+}
+
+.markdown-body .markdown-alert-important {
+  --alert-color: #8957e5;
+}
+
+.markdown-body .markdown-alert-warning {
+  --alert-color: var(--warning-color, #f59e0b);
+}
+
+.markdown-body .markdown-alert-caution {
+  --alert-color: var(--danger-color, #ef5350);
 }
 
 .markdown-body ul,
@@ -226,6 +279,24 @@ body,
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   line-height: 1.5;
+  scrollbar-width: thin;
+}
+
+.markdown-body pre::-webkit-scrollbar,
+.markdown-body table::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.markdown-body pre::-webkit-scrollbar-thumb,
+.markdown-body table::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+.markdown-body pre::-webkit-scrollbar-thumb:hover,
+.markdown-body table::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
 .code-copy-btn {
