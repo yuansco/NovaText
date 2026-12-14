@@ -97,11 +97,26 @@ if (!gotTheLock) {
       mainWindow.maximize();
     }
 
+    let rendererGone = false;
+
     mainWindow.once('ready-to-show', () => {
       mainWindow?.show();
     });
 
     // Prevent navigation to external URLs inside the editor window
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+      const devUrl = process.env.ELECTRON_RENDERER_URL;
+      const isAllowedDev = devUrl && url.startsWith(devUrl);
+      const isAllowedLocal = url.startsWith('file://') && url.includes('/renderer/index.html');
+      if (isAllowedDev || isAllowedLocal) {
+        return;
+      }
+      event.preventDefault();
+      if (url.startsWith('https://') || url.startsWith('http://')) {
+        void shell.openExternal(url);
+      }
+    });
+
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://') || url.startsWith('http://')) {
         void shell.openExternal(url);
@@ -109,8 +124,12 @@ if (!gotTheLock) {
       return { action: 'deny' };
     });
 
+    mainWindow.webContents.on('render-process-gone', () => {
+      rendererGone = true;
+    });
+
     mainWindow.on('close', (event) => {
-      if (forceClose || !mainWindow) {
+      if (forceClose || rendererGone || !mainWindow) {
         return;
       }
 
