@@ -45,19 +45,26 @@ export async function saveTabAs(tabId: string): Promise<boolean> {
   const tab = useTabStore.getState().tabs.find((t) => t.id === tabId);
   if (!tab) return false;
 
-  const targetPath = await getNovaAPI().dialog.saveFile(tab.filePath ?? tab.title);
-  if (!targetPath) return false;
+  try {
+    const api = getNovaAPI();
+    const targetPath = await api.dialog.saveFile(tab.filePath ?? tab.title);
+    if (!targetPath) return false;
 
-  const result = await getNovaAPI().fs.writeFile(
-    targetPath,
-    tab.content,
-    tab.encoding,
-    tab.lineEnding,
-  );
-  useTabStore.getState().markTabSaved(tab.id, result.filePath, tab.content, result.byteSize);
-  useSidebarStore.getState().recordRecentFile(result.filePath);
-  void useSidebarStore.getState().refreshPinnedExistence();
-  return true;
+    const result = await api.fs.writeFile(
+      targetPath,
+      tab.content,
+      tab.encoding,
+      tab.lineEnding,
+    );
+    useTabStore.getState().markTabSaved(tab.id, result.filePath, tab.content, result.byteSize);
+    useSidebarStore.getState().recordRecentFile(result.filePath);
+    void api.fs.watchFile(result.filePath);
+    void useSidebarStore.getState().refreshPinnedExistence();
+    return true;
+  } catch (error) {
+    console.error('Failed to save file as:', tab.title, error);
+    return false;
+  }
 }
 
 export async function saveTab(tabId: string): Promise<boolean> {
@@ -69,14 +76,19 @@ export async function saveTab(tabId: string): Promise<boolean> {
     return saveTabAs(tabId);
   }
 
-  const result = await getNovaAPI().fs.writeFile(
-    tab.filePath,
-    tab.content,
-    tab.encoding,
-    tab.lineEnding,
-  );
-  useTabStore.getState().markTabSaved(tab.id, result.filePath, tab.content, result.byteSize);
-  return true;
+  try {
+    const result = await getNovaAPI().fs.writeFile(
+      tab.filePath,
+      tab.content,
+      tab.encoding,
+      tab.lineEnding,
+    );
+    useTabStore.getState().markTabSaved(tab.id, result.filePath, tab.content, result.byteSize);
+    return true;
+  } catch (error) {
+    console.error('Failed to save file:', tab.filePath, error);
+    return false;
+  }
 }
 
 export async function closeTabWithConfirm(tabId: string): Promise<boolean> {
