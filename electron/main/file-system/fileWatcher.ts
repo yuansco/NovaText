@@ -24,9 +24,18 @@ export function watchFile(
   if (watchers.has(resolved)) return;
 
   try {
-    const watcher = fs.watch(resolved, () => {
+    const watcher = fs.watch(resolved, (eventType) => {
       const lastSelfWrite = selfWriteTimestamps.get(resolved) ?? 0;
-      if (Date.now() - lastSelfWrite < SELF_WRITE_IGNORE_MS) {
+      const isSelfWrite = Date.now() - lastSelfWrite < SELF_WRITE_IGNORE_MS;
+
+      // Re-attach watcher if the underlying inode was replaced (e.g. atomic save)
+      if (eventType === 'rename' && watchers.get(resolved) === watcher) {
+        watcher.close();
+        watchers.delete(resolved);
+        watchFile(resolved, getMainWindow);
+      }
+
+      if (isSelfWrite) {
         return;
       }
 
@@ -77,6 +86,7 @@ export function unwatchFile(filePath: string): void {
     watcher.close();
     watchers.delete(resolved);
   }
+  selfWriteTimestamps.delete(resolved);
 }
 
 export function disposeAllWatchers(): void {
@@ -88,4 +98,5 @@ export function disposeAllWatchers(): void {
     watcher.close();
   }
   watchers.clear();
+  selfWriteTimestamps.clear();
 }
