@@ -87,29 +87,49 @@ export function hydrateGithubAlertIcons(sanitizedHtml: string): string {
   );
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 /**
  * Resolves local relative image paths to file:// URLs based on the document's file path.
  */
 export function resolveRelativeImagePaths(html: string, filePath: string | null): string {
   if (!filePath) return html;
   const lastSlash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
-  const dir = lastSlash >= 0 ? filePath.substring(0, lastSlash) : null;
+  const dir = lastSlash >= 0 ? filePath.substring(0, lastSlash).replace(/\\/g, '/') : null;
   if (!dir) return html;
 
   return html.replace(
     /<img\s+([^>]*?)src=["']([^"']+)["']([^>]*?)>/gi,
     (match, prefix, src: string, suffix) => {
+      const trimmed = src.trim();
+      const lower = trimmed.toLowerCase();
       if (
-        !src.startsWith('http://') &&
-        !src.startsWith('https://') &&
-        !src.startsWith('data:') &&
-        !src.startsWith('file://')
+        lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('file://')
       ) {
-        const cleanSrc = src.startsWith('./') ? src.slice(2) : src;
-        const fullPath = `${dir}/${cleanSrc}`;
-        return `<img ${prefix}src="file://${fullPath}"${suffix}>`;
+        return match;
       }
-      return match;
+      if (
+        lower.startsWith('//') ||
+        lower.startsWith('javascript:') ||
+        lower.startsWith('vbscript:') ||
+        lower.startsWith('blob:')
+      ) {
+        return `<img ${prefix}src=""${suffix}>`;
+      }
+      const cleanSrc = trimmed.replace(/\\/g, '/').replace(/^\.\//, '');
+      const fullPath = `${dir}/${cleanSrc}`;
+      const prefixSlash = fullPath.startsWith('/') ? '' : '/';
+      return `<img ${prefix}src="${escapeHtmlAttr(`file://${prefixSlash}${fullPath}`)}"${suffix}>`;
     },
   );
 }

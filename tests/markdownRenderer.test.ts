@@ -70,4 +70,13 @@ describe('markdownRenderer', () => {
     expect(resolved).toContain('src="https://example.com/b.png"');
     expect(resolved).toContain('src="data:image/png;base64,abc"');
   });
+
+  it('blocks unsafe schemes and escapes special characters in image paths', () => {
+    const html =
+      '<img src="javascript:alert(1)"><img src="//evil.com/x.png"><img src="a&b.png">';
+    const resolved = resolveRelativeImagePaths(html, '/home/user/docs/readme.md');
+    expect(resolved).not.toContain('javascript:');
+    expect(resolved).not.toContain('//evil.com');
+    expect(resolved).toContain('src="file:///home/user/docs/a&amp;b.png"');
+  });
 });

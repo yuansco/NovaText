@@ -24,6 +24,7 @@ function processMarkdownHtml(markdownText: string, filePath: string | null): str
   const sanitized = DOMPurify.sanitize(rawHtml, {
     ADD_TAGS: ['input'],
     ADD_ATTR: ['type', 'checked', 'disabled', 'data-alert'],
+    FORBID_TAGS: ['form', 'style', 'iframe', 'object', 'embed'],
   });
 
   const withAlerts = hydrateGithubAlertIcons(sanitized);
