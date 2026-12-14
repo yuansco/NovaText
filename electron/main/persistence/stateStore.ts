@@ -4,6 +4,7 @@ import { app } from 'electron';
 import { DEFAULT_APP_SETTINGS, type PersistedAppState } from '@shared/types/settings';
 
 const STATE_FILENAME = 'novatext-state.json';
+let writeQueue: Promise<void> = Promise.resolve();
 
 function getStateFilePath(): string {
   return path.join(app.getPath('userData'), STATE_FILENAME);
@@ -15,6 +16,8 @@ export function getDefaultPersistedState(): PersistedAppState {
       ...DEFAULT_APP_SETTINGS,
       editor: { ...DEFAULT_APP_SETTINGS.editor },
       ui: { ...DEFAULT_APP_SETTINGS.ui },
+      keybindings: { ...DEFAULT_APP_SETTINGS.keybindings },
+      quickCommands: DEFAULT_APP_SETTINGS.quickCommands.map((cmd) => ({ ...cmd })),
     },
     pinnedFiles: [],
     recentFiles: [],
@@ -61,34 +64,45 @@ export async function loadPersistedState(): Promise<PersistedAppState> {
   }
 }
 
-export async function savePersistedState(partial: Partial<PersistedAppState>): Promise<void> {
-  const current = await loadPersistedState();
-  const next: PersistedAppState = {
-    ...current,
-    ...partial,
-    settings: partial.settings
-      ? {
-          ...current.settings,
-          ...partial.settings,
-          editor: {
-            ...current.settings.editor,
-            ...(partial.settings.editor ?? {}),
-          },
-          ui: {
-            ...current.settings.ui,
-            ...(partial.settings.ui ?? {}),
-          },
-          keybindings: {
-            ...current.settings.keybindings,
-            ...(partial.settings.keybindings ?? {}),
-          },
-        }
-      : current.settings,
+export function savePersistedState(partial: Partial<PersistedAppState>): Promise<void> {
+  const run = async () => {
+    const current = await loadPersistedState();
+    const next: PersistedAppState = {
+      ...current,
+      ...partial,
+      settings: partial.settings
+        ? {
+            ...current.settings,
+            ...partial.settings,
+            editor: {
+              ...current.settings.editor,
+              ...(partial.settings.editor ?? {}),
+            },
+            ui: {
+              ...current.settings.ui,
+              ...(partial.settings.ui ?? {}),
+            },
+            keybindings: {
+              ...current.settings.keybindings,
+              ...(partial.settings.keybindings ?? {}),
+            },
+          }
+        : current.settings,
+    };
+
+    const filePath = getStateFilePath();
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    const tempPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      await fs.writeFile(tempPath, JSON.stringify(next, null, 2), 'utf8');
+      await fs.rename(tempPath, filePath);
+    } catch (error) {
+      await fs.unlink(tempPath).catch(() => undefined);
+      throw error;
+    }
   };
 
-  const filePath = getStateFilePath();
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tempPath = `${filePath}.tmp`;
-  await fs.writeFile(tempPath, JSON.stringify(next, null, 2), 'utf8');
-  await fs.rename(tempPath, filePath);
+  const nextWrite = writeQueue.then(run, run);
+  writeQueue = nextWrite.catch(() => undefined);
+  return nextWrite;
 }
