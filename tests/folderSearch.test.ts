@@ -57,4 +57,31 @@ describe('folderSearch', () => {
     expect(cppOnly[0].fileName).toBe('main.cpp');
     expect(cppOnly[0].line).toBe(2);
   });
+
+  it('finds multiple matches on the same line and supports exact/glob excludes', async () => {
+    await fs.writeFile(
+      path.join(tempDir, 'src', 'distribute.ts'),
+      'const x = foo + foo;\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tempDir, 'src', 'debug.log'),
+      'foo in log\n',
+      'utf8',
+    );
+
+    const matches = await searchInDirectory({
+      rootDir: tempDir,
+      query: 'foo',
+      caseSensitive: true,
+      useRegex: false,
+      includeExtensions: [],
+      excludePatterns: ['dist', '*.log'],
+    });
+
+    expect(matches).toHaveLength(2);
+    expect(matches[0].fileName).toBe('distribute.ts');
+    expect(matches[0].column).toBe(11);
+    expect(matches[1].column).toBe(17);
+  });
 });

@@ -9,6 +9,14 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function compileExcludePattern(pattern: string): RegExp {
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
+  return new RegExp(`^${escaped}$`, 'i');
+}
+
 function isProbablyBinary(buffer: Buffer): boolean {
   const sampleLen = Math.min(buffer.length, 512);
   for (let i = 0; i < sampleLen; i += 1) {
@@ -44,7 +52,10 @@ export async function searchInDirectory(params: FolderSearchParams): Promise<Fol
     .filter(Boolean)
     .map((e) => (e.startsWith('.') ? e : `.${e}`));
 
-  const normalizedExcludes = excludePatterns.map((p) => p.trim().toLowerCase()).filter(Boolean);
+  const excludeMatchers = excludePatterns
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(compileExcludePattern);
   const results: FolderSearchMatch[] = [];
 
   async function walk(dir: string): Promise<void> {
@@ -61,7 +72,7 @@ export async function searchInDirectory(params: FolderSearchParams): Promise<Fol
       if (results.length >= maxResults) break;
 
       const nameLower = entry.name.toLowerCase();
-      if (normalizedExcludes.some((ex) => nameLower === ex || nameLower.includes(ex))) {
+      if (excludeMatchers.some((re) => re.test(entry.name))) {
         continue;
       }
 
@@ -93,8 +104,8 @@ export async function searchInDirectory(params: FolderSearchParams): Promise<Fol
           if (results.length >= maxResults) break;
           const lineText = lines[lineIdx];
           regex.lastIndex = 0;
-          const match = regex.exec(lineText);
-          if (match) {
+          let match: RegExpExecArray | null;
+          while ((match = regex.exec(lineText)) !== null) {
             results.push({
               filePath: fullPath,
               fileName: entry.name,
@@ -104,6 +115,10 @@ export async function searchInDirectory(params: FolderSearchParams): Promise<Fol
               fromOffset: runningOffset + match.index,
               toOffset: runningOffset + match.index + match[0].length,
             });
+            if (results.length >= maxResults) break;
+            if (match[0].length === 0) {
+              regex.lastIndex += 1;
+            }
           }
           runningOffset += lineText.length + 1;
         }
