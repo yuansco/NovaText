@@ -135,16 +135,14 @@ export function FolderSearchPanel() {
           style={{ backgroundColor: 'var(--accent-color)' }}
         >
           <Search size={12} />
-          <span>{isSearchingFolder ? 'Searching...' : 'Search'}</span>
+          <span>{isSearchingFolder ? t.searchingBtn : t.searchBtn}</span>
         </button>
       </form>
 
       <div className="flex-1 overflow-y-auto p-1">
         {folderResults.length === 0 ? (
           <div className="p-3 text-[var(--text-muted)]">
-            {workspacePath
-              ? 'Enter a search query and press Search.'
-              : 'Select a folder to search across files.'}
+            {workspacePath ? t.enterFolderQueryHint : t.selectFolderHint}
           </div>
         ) : (
           <ul className="space-y-0.5 font-mono text-[11px]">
