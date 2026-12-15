@@ -5,6 +5,7 @@ import type { TabDocument } from '@shared/types/file';
 import { useT } from '@/i18n/translations';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useTabStore } from '@/stores/useTabStore';
+import { resolveUITheme } from '@/themes/presets';
 import {
   hydrateGithubAlertIcons,
   parseMarkdownRaw,
@@ -37,7 +38,9 @@ export function MarkdownPreview({ tab }: MarkdownPreviewProps) {
   const scrollDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleTabMarkdownPreview = useTabStore((s) => s.toggleTabMarkdownPreview);
   const updateTabScrollRatio = useTabStore((s) => s.updateTabScrollRatio);
-  const editorFontSize = useSettingsStore((s) => s.settings.editor.fontSize);
+  const settings = useSettingsStore((s) => s.settings);
+  const editorFontSize = settings.editor.fontSize;
+  const uiTheme = resolveUITheme(settings.uiThemeId, settings.customUITheme);
   const t = useT();
 
   // Parse and sanitize markdown content
@@ -104,6 +107,78 @@ export function MarkdownPreview({ tab }: MarkdownPreviewProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.id]);
+
+  // Render Mermaid diagrams from ```mermaid code blocks
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const codeBlocks = Array.from(
+      container.querySelectorAll<HTMLElement>('.markdown-body pre > code.language-mermaid'),
+    );
+    const existingDiagrams = Array.from(
+      container.querySelectorAll<HTMLDivElement>('.markdown-body .mermaid-diagram[data-mermaid-source]'),
+    );
+    if (codeBlocks.length === 0 && existingDiagrams.length === 0) return;
+
+    let cancelled = false;
+
+    const renderMermaidBlocks = async () => {
+      const { default: mermaid } = await import('mermaid');
+      if (cancelled) return;
+
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: uiTheme.mode === 'dark' ? 'dark' : 'default',
+      });
+
+      let counter = 0;
+
+      for (const codeEl of codeBlocks) {
+        if (cancelled) return;
+        const pre = codeEl.parentElement;
+        if (!pre) continue;
+        const source = codeEl.textContent?.trim() ?? '';
+        if (!source) continue;
+
+        const diagramId = `novatext-mermaid-${Date.now()}-${counter++}`;
+        try {
+          const { svg } = await mermaid.render(diagramId, source);
+          if (cancelled) return;
+          const wrapper = document.createElement('div');
+          wrapper.className = 'mermaid-diagram';
+          wrapper.dataset.mermaidSource = source;
+          wrapper.innerHTML = svg;
+          pre.replaceWith(wrapper);
+        } catch {
+          // Keep original code block visible if Mermaid syntax is invalid
+          document.getElementById(`d${diagramId}`)?.remove();
+        }
+      }
+
+      for (const diagramEl of existingDiagrams) {
+        if (cancelled) return;
+        const source = diagramEl.dataset.mermaidSource ?? '';
+        if (!source) continue;
+
+        const diagramId = `novatext-mermaid-${Date.now()}-${counter++}`;
+        try {
+          const { svg } = await mermaid.render(diagramId, source);
+          if (cancelled) return;
+          diagramEl.innerHTML = svg;
+        } catch {
+          document.getElementById(`d${diagramId}`)?.remove();
+        }
+      }
+    };
+
+    void renderMermaidBlocks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [htmlContent, uiTheme.mode]);
 
   // Attach copy button to every code block (<pre>)
   useEffect(() => {

@@ -396,3 +396,19 @@ body,
   margin: 0 0.4em 0.2em -1.4em;
   vertical-align: middle;
 }
+
+.markdown-body .mermaid-diagram {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  padding: 16px;
+  margin: 0 0 16px 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.markdown-body .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
